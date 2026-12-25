@@ -16,6 +16,8 @@ from scipy.spatial import cKDTree
 
 TARGET_DETOUR = 1.32
 COVER_TARGET = 0.76
+PRUNE_TARGET = 0.7595
+CAND_N = 150
 DENSITY = 0.5
 
 
@@ -128,7 +130,7 @@ def solve(c):
         for i in order:
             if all(np.linalg.norm(X[i] - X[j]) > 1.0 for j in cand):
                 cand.append(i)
-            if len(cand) >= 70:
+            if len(cand) >= CAND_N:
                 break
         nodeXY = np.array(nodes); tree = cKDTree(nodeXY)
         best = None
@@ -145,9 +147,49 @@ def solve(c):
             break
         _, ni, i, length, gainmask = best
         add_chain(nodes, edges, ni, X[i].copy()); covered |= gainmask
-    return {'nodes': [[float(x), float(y)] for x, y in nodes],
-            'links': [[int(a), int(b)] for a, b in edges],
-            'peaks': list(range(len(Ppeaks)))}
+    net = {'nodes': [[float(x), float(y)] for x, y in nodes],
+           'links': [[int(a), int(b)] for a, b in edges],
+           'peaks': list(range(len(Ppeaks)))}
+    return prune_leaf_spurs(net, arr)
+
+
+def prune_leaf_spurs(net, people, target=PRUNE_TARGET):
+    """Shave non-peak leaf edges with the least unique population coverage."""
+    nodes_arr = np.array(net['nodes'], float); E = np.array(net['links'], int)
+    peaks = set(net['peaks']); n = len(nodes_arr); m = len(E)
+    X = people[:, :2]; W = people[:, 2]; total = float(W.sum())
+    masks = []
+    for a, b in E:
+        p, q = nodes_arr[a], nodes_arr[b]; v = q - p; vv = float(v @ v)
+        if vv < 1e-18:
+            mask = np.linalg.norm(X - p, axis=1) <= 1.0
+        else:
+            t = np.clip(((X - p) @ v) / vv, 0, 1)
+            mask = np.linalg.norm(X - (p + t[:, None] * v), axis=1) <= 1.0
+        masks.append(mask)
+    masks = np.array(masks, bool)
+    deg = np.zeros(n, int)
+    for a, b in E:
+        deg[a] += 1; deg[b] += 1
+    active = np.ones(m, bool); counts = masks.astype(np.int16).sum(axis=0)
+    covered = float(W[counts > 0].sum()); need = target * total
+    while covered - need > 1e-7:
+        best = None
+        for i, (a, b) in enumerate(E):
+            if not active[i]:
+                continue
+            leaf = b if deg[b] == 1 and a != b else (a if deg[a] == 1 else -1)
+            if leaf < 0 or leaf in peaks:
+                continue
+            loss = float(W[(counts == 1) & masks[i]].sum())
+            if loss <= covered - need + 1e-8:
+                if best is None or loss < best[0]:
+                    best = (loss, i)
+        if best is None:
+            break
+        loss, i = best; active[i] = False
+        a, b = map(int, E[i]); deg[a] -= 1; deg[b] -= 1; counts -= masks[i].astype(np.int16); covered -= loss
+    return {'nodes': net['nodes'], 'links': [list(map(int, E[i])) for i in range(m) if active[i]], 'peaks': net['peaks']}
 
 
 if __name__ == '__main__':
