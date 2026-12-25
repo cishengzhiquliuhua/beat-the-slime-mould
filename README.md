@@ -21,7 +21,8 @@ python score.py --run entry.py
 
 1. **Robust core:** find a short Euclidean tour through all population peaks (nearest-neighbour starts refined by 2-opt), a single cycle with no bridges. Add the chords that reduce mean all-pairs detour most per added kilometre. Prune edges that are no longer needed while keeping the graph bridgeless and mean detour at or below 1.32.
 2. **Densify the core:** put intermediate nodes at most 0.5 km apart so branch tracks can attach cleanly; this does not change total track length.
-3. **Cover population:** while fewer than 76% of the population lives within 1 km of track, consider high-weight uncovered population cells. Connect each to its nearest existing node and greedily choose the branch with the most newly covered people per added kilometre. These are leaf spurs with no counted peak beyond them, so they do not add to the counted single-edge cut exposure.
+3. **Cover population:** while fewer than 76% of the population lives within 1 km of track, consider the 150 highest-weight, spatially separated uncovered population cells. Connect each to its nearest existing node and greedily choose the branch with the most newly covered people per added kilometre. These are leaf spurs with no counted peak beyond them, so they do not add to the counted single-edge cut exposure.
+4. **Shave redundant spurs:** repeatedly remove the non-peak leaf edge with the least unique population coverage whenever coverage stays at or above 75.95%. This removes overlapping or near-useless tail track without weakening the robust core.
 
 Everything is deterministic from the input arrays. On the practice cities the whole official run takes about 5–10 seconds per city on the local Windows machine, well below the 600-second limit. Only NumPy, SciPy and NetworkX are used; no randomness, wall-clock stopping or city-specific constants.
 
@@ -29,10 +30,10 @@ Everything is deterministic from the input arrays. On the practice cities the wh
 
 | City | Score | Our track (km) | Real track (km) | People near (ours / real) | Mean detour (ours / real) | Cut off (ours / real) |
 |---|---:|---:|---:|---:|---:|---:|
-| Berlin | 48.9 | 451 | 922 | 0.761 / 0.642 | 1.323 / 1.498 | 0.000 / 0.035 |
-| Madrid | 62.4 | 443 | 710 | 0.761 / 0.734 | 1.354 / 1.454 | 0.000 / 0.128 |
-| Seoul | 61.3 | 675 | 1101 | 0.760 / 0.725 | 1.339 / 1.422 | 0.000 / 0.048 |
-| Vienna | 72.4 | 441 | 609 | 0.762 / 0.680 | 1.332 / 1.596 | 0.000 / 0.271 |
-| Warsaw | 120.7 | 508 | 421 | 0.760 / 0.509 | 1.313 / 1.586 | 0.000 / 0.385 |
+| Berlin | 47.0 | 434 | 922 | 0.760 / 0.642 | 1.323 / 1.498 | 0.000 / 0.035 |
+| Madrid | 61.9 | 440 | 710 | 0.759 / 0.734 | 1.354 / 1.454 | 0.000 / 0.128 |
+| Seoul | 57.9 | 637 | 1101 | 0.760 / 0.725 | 1.339 / 1.422 | 0.000 / 0.048 |
+| Vienna | 71.9 | 437 | 609 | 0.760 / 0.680 | 1.332 / 1.596 | 0.000 / 0.271 |
+| Warsaw | 118.3 | 498 | 421 | 0.759 / 0.509 | 1.313 / 1.586 | 0.000 / 0.385 |
 
-**Average practice score: 73.1**, beating the real railway's three tests in all 5 cities. These are local practice results only; the hidden final cities decide the prize. No prize or payment is claimed here.
+**Average practice score: 71.4**, beating the real railway's three tests in all 5 cities. These are local practice results only; the hidden final cities decide the prize. No prize or payment is claimed here.
